@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SentiAI — Análisis de Sentimiento</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <!-- Chart.js para los gráficos del dashboard -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-mark">S</span>
+      <span class="logo-text">Mysentis</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-panel="panel-csv">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Subir CSV
+      </button>
+      <button class="nav-item" data-panel="panel-texto">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Texto Manual
+      </button>
+      <!-- NUEVO: botón de gráficos -->
+      <button class="nav-item" data-panel="panel-graficos">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" data-panel="panel-modelo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+        Modelo
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <span>Proyecto Final · Python</span>
+    </div>
+  </aside>
+  <main class="main-content">
+
+    <section id="panel-csv" class="panel active">
+      <header class="panel-header">
+        <h1>Análisis Automático de CSV</h1>
+        <p>Sube un archivo CSV y el sistema clasificará cada comentario automáticamente.</p>
+      </header>
+
+      <div class="upload-zone" id="dropzone">
+        <div class="upload-icon">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <p class="upload-title">Arrastra tu CSV aquí</p>
+        <p class="upload-sub">o haz clic para seleccionar</p>
+        <input type="file" id="file-input" accept=".csv" hidden>
+        <button class="btn-upload" onclick="document.getElementById('file-input').click()">Seleccionar archivo</button>
+        <p class="upload-hint">Debe tener una columna: <code>comentario</code>, <code>texto</code> o similar</p>
+      </div>
+
+      <div class="progress-wrap hidden" id="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <span class="progress-label" id="progress-label">Analizando...</span>
+      </div>
+
+      <div class="metrics-section hidden" id="metrics-section">
+        <h2 class="section-title">Métricas del análisis</h2>
+        <div class="metrics-grid">
+          <div class="metric-card"><span class="metric-val" id="m-total">—</span><span class="metric-lbl">Comentarios</span></div>
+          <div class="metric-card"><span class="metric-val accent-blue" id="m-acc">—</span><span class="metric-lbl">Confianza prom.</span></div>
+          <div class="metric-card"><span class="metric-val accent-gray" id="m-tiempo">—</span><span class="metric-lbl">Segundos</span></div>
+          <div class="metric-card pos"><span class="metric-val accent-green" id="m-pos">—</span><span class="metric-lbl">Positivos</span></div>
+          <div class="metric-card neg"><span class="metric-val accent-red" id="m-neg">—</span><span class="metric-lbl">Negativos</span></div>
+          <div class="metric-card neu"><span class="metric-val accent-gray" id="m-neu">—</span><span class="metric-lbl">Neutrales</span></div>
+        </div>
+        <div class="dist-bars">
+          <div class="dist-row"><span class="dist-label">Positivo</span><div class="dist-track"><div class="dist-fill green" id="bar-pos"></div></div><span class="dist-pct" id="pct-pos">0%</span></div>
+          <div class="dist-row"><span class="dist-label">Negativo</span><div class="dist-track"><div class="dist-fill red" id="bar-neg"></div></div><span class="dist-pct" id="pct-neg">0%</span></div>
+          <div class="dist-row"><span class="dist-label">Neutral</span><div class="dist-track"><div class="dist-fill gray" id="bar-neu"></div></div><span class="dist-pct" id="pct-neu">0%</span></div>
+        </div>
+        <!-- Botón que lleva al dashboard con los datos reales -->
+        <button class="btn-dashboard" id="btn-ver-dashboard">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Ver dashboard de gráficos
+        </button>
+        <button class="btn-download hidden" id="btn-download">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Descargar CSV con resultados
+        </button>
+      </div>
+
+      <div class="results-section hidden" id="results-section">
+        <h2 class="section-title">Vista previa de resultados <span class="badge" id="badge-preview">—</span></h2>
+        <div class="table-wrap">
+          <table class="results-table">
+            <thead><tr><th>#</th><th>Comentario</th><th>Sentimiento</th><th>Confianza</th></tr></thead>
+            <tbody id="results-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ PANEL: TEXTO MANUAL ═══ -->
+    <section id="panel-texto" class="panel">
+      <header class="panel-header">
+        <h1>Análisis de Texto Manual</h1>
+        <p>Escribe o pega un comentario para clasificarlo al instante.</p>
+      </header>
+      <div class="text-panel">
+        <textarea id="texto-input" placeholder="Escribe aquí el comentario que deseas analizar...&#10;Ejemplo: 'Este producto es excelente, lo recomendaría a todos mis amigos.'"></textarea>
+        <button class="btn-analizar" id="btn-analizar">
+          Analizar sentimiento
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+        <div class="result-card hidden" id="result-card">
+          <div class="result-sentiment" id="res-sentiment">—</div>
+          <div class="result-conf">Confianza: <strong id="res-conf">—</strong></div>
+          <p class="result-text" id="res-text"></p>
+        </div>
+        <div class="history-wrap" id="history-wrap" style="display:none">
+          <h3 class="section-title">Historial de esta sesión</h3>
+          <div id="history-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-graficos" class="panel">
+  <header class="panel-header">
+    <h1>Dashboard de Gráficos</h1>
+    <p id="dash-subtitle">Carga un CSV primero para ver tus datos reales.</p>
+  </header>
+
+  <!-- Aviso cuando aún no hay CSV analizado -->
+  <div id="dash-notice" class="dash-notice">
+    <p>Aún no has analizado un CSV. Ve a "Subir CSV" y carga uno para ver las gráficas aquí.</p>
+  </div>
+
+  <div class="dash-summary" id="dash-summary" style="display:none">
+    <div class="dash-stat"><span class="ds-num" id="ds-total"></span><span class="ds-lbl">Comentarios</span></div>
+    <div class="dash-stat pos"><span class="ds-num" id="ds-pos"></span><span class="ds-lbl">Positivos</span></div>
+    <div class="dash-stat neg"><span class="ds-num" id="ds-neg"></span><span class="ds-lbl">Negativos</span></div>
+    <div class="dash-stat neu"><span class="ds-num" id="ds-neu"></span><span class="ds-lbl">Neutrales</span></div>
+    <div class="dash-stat"><span class="ds-num" id="ds-conf"></span><span class="ds-lbl">Confianza prom.</span></div>
+  </div>
+
+  <div class="graficos-grid" id="graficos-grid" style="display:none">
+  <div class="grafico-card">
+    <p class="grafico-titulo">Proporción de sentimientos</p>
+    <img id="img-torta" class="grafico-img" alt="Gráfico circular">
+  </div>
+  <div class="grafico-card">
+    <p class="grafico-titulo">Distribución por sentimiento</p>
+    <img id="img-barras" class="grafico-img" alt="Gráfico de barras">
+  </div>
+  <div class="grafico-card">
+    <p class="grafico-titulo">Histograma de confianza</p>
+    <img id="img-confianza" class="grafico-img" alt="Histograma">
+  </div>
+  <div class="grafico-card">
+    <p class="grafico-titulo">Tendencia por lotes</p>
+    <img id="img-lineal" class="grafico-img" alt="Gráfico lineal">
+  </div>
+  <div class="grafico-card full">
+    <p class="grafico-titulo">Mapa de calor</p>
+    <img id="img-calor" class="grafico-img" alt="Mapa de calor">
+  </div>
+</div>
+</section>
+
+    <section id="panel-modelo" class="panel">
+      <header class="panel-header">
+        <h1>Información del Modelo</h1>
+        <p>Detalles técnicos del modelo de Machine Learning entrenado.</p>
+      </header>
+      <div class="model-grid">
+        <div class="model-card"><h3>Algoritmo</h3><p class="model-val" id="mod-tipo">Cargando...</p></div>
+        <div class="model-card"><h3>Vocabulario TF-IDF</h3><p class="model-val" id="mod-vocab">—</p></div>
+        <div class="model-card"><h3>Entrenado con</h3><p class="model-val" id="mod-train">—</p></div>
+      </div>
+      <div class="pipeline-section">
+        <h2 class="section-title">Pipeline de procesamiento</h2>
+        <div class="pipeline">
+          <div class="pipe-step"><div class="pipe-num">1</div><div class="pipe-info"><strong>Entrada</strong><span>CSV o texto manual</span></div></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><div class="pipe-num">2</div><div class="pipe-info"><strong>Limpieza</strong><span>Pandas fillna</span></div></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><div class="pipe-num">3</div><div class="pipe-info"><strong>TF-IDF</strong><span>Vectorización</span></div></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><div class="pipe-num">4</div><div class="pipe-info"><strong>Naive Bayes</strong><span>Clasificación</span></div></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><div class="pipe-num">5</div><div class="pipe-info"><strong>Resultado</strong><span>JSON + CSV</span></div></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
